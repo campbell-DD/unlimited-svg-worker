@@ -1,6 +1,6 @@
 # Unlimited-SVG RunPod GPU Worker
 
-Production container for serving **`baidu/Unlimited-SVG`** (MIT license, 3.34B MoE / 0.5B active per token, 6.67 GB BF16) on:
+Production container for serving **`baidu/Unlimited-SVG`** (MIT license, 3.34B MoE / 0.5B active per token, 6.67 GB BF16) with the official **Transformers + torch 2.6.0 (CUDA 12.4)** recipe. vLLM 0.33 / torch 2.14 is CUDA 13 and does not boot on RunPod 24 GB group A. Runs on:
 - **RunPod Serverless Load-Balancing Endpoint** (scale-to-zero, pay-per-second, native HTTP streaming)
 - **RunPod GPU Pod** (always-on RTX 4090 / L4, zero cold start)
 - **Any Linux NVIDIA BF16 GPU host** (Docker + NVIDIA Container Toolkit)
@@ -10,15 +10,16 @@ Production container for serving **`baidu/Unlimited-SVG`** (MIT license, 3.34B M
 ```bash
 cd sites/unlimitedsvg.org/runpod-worker
 
-# Option A: Lightweight image (caches weights on a RunPod Network Volume at /runpod-volume/huggingface)
+# Default image bakes the 6.67 GB weights (PRELOAD_MODEL=1) so scale-to-zero
+# cold starts do not re-download them inside the health-check window.
 docker buildx build --platform linux/amd64 \
-  -t <your-dockerhub-user>/unlimited-svg-worker:latest \
+  -t ghcr.io/campbell-dd/unlimited-svg-worker:latest \
   --push .
 
-# Option B: Self-contained image with 6.67 GB weights baked in (fastest RunPod FlashBoot, no volume needed)
+# Lightweight image, weights from a Network Volume or the HF cache:
 docker buildx build --platform linux/amd64 \
-  --build-arg PRELOAD_MODEL=1 \
-  -t <your-dockerhub-user>/unlimited-svg-worker:baked \
+  --build-arg PRELOAD_MODEL=0 \
+  -t ghcr.io/campbell-dd/unlimited-svg-worker:slim \
   --push .
 ```
 
@@ -33,7 +34,7 @@ docker buildx build --platform linux/amd64 \
    - *(Note: Pure CPU-only inference is NOT viable for `baidu/Unlimited-SVG` — 2048×2048 DeepEncoder + 10K-token decode takes 40+ min/image on CPU and times out HTTP streams.)*
 4. **Workers**: Min `0` (scale to zero), Max `2–4`, Idle Timeout `30s`, FlashBoot `Enabled`.
 5. **Container Disk**: `25 GB` (or `15 GB` if using a Network Volume).
-6. **Health Check**: Path `/ping`, Port `80` (automatically returns `204` while vLLM boots, `200` when ready).
+6. **Health Check**: Path `/ping`, Port `80` (`204` while torch loads the weights, `200` when ready, `503` if load failed). After a new `latest` image is pushed, roll the endpoint to that release or it keeps running the previous CUDA 13 image.
 7. Copy your Endpoint URL (`https://<endpoint-id>.api.runpod.ai`) and your RunPod API Key.
 
 ### Mode B: RunPod GPU Pod (Zero Cold Start)

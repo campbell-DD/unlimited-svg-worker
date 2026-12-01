@@ -58,6 +58,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            PRELOAD_MODEL=${{ github.event.inputs.preload_model || '0' }}
+            PRELOAD_MODEL=${{ github.event.inputs.preload_model || '1' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
