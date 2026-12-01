@@ -434,8 +434,32 @@ async def openai_proxy(
     )
 
 
-if __name__ == "__main__":
+async def _serve_dual_ports() -> None:
     import uvicorn
 
-    port = int(os.environ.get("PORT", "8000"))
-    uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")
+    port = int(os.environ.get("PORT", "80"))
+    port_health = int(os.environ.get("PORT_HEALTH", str(port)))
+
+    main_server = uvicorn.Server(
+        uvicorn.Config(app, host="0.0.0.0", port=port, log_level="info")
+    )
+    if port_health == port:
+        print(f"[worker] serving API + /ping on :{port}", flush=True)
+        await main_server.serve()
+        return
+
+    health_app = FastAPI(title="Unlimited-SVG Health")
+
+    @health_app.get("/ping")
+    async def health_ping(response: Response):
+        return await ping(response)
+
+    health_server = uvicorn.Server(
+        uvicorn.Config(health_app, host="0.0.0.0", port=port_health, log_level="warning")
+    )
+    print(f"[worker] serving API on :{port} and /ping on PORT_HEALTH :{port_health}", flush=True)
+    await asyncio.gather(main_server.serve(), health_server.serve())
+
+
+if __name__ == "__main__":
+    asyncio.run(_serve_dual_ports())
