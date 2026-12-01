@@ -18,16 +18,16 @@ WORKDIR /app
 
 # Official pinned versions from https://github.com/baidu/Unlimited-SVG
 RUN uv pip install \
-      vllm==0.33.0 \
-      torch==2.14.0 \
-      nvidia-cudnn-cu13==9.24.0.43 \
-      pillow==13.0.0 \
-      fastapi>=0.115,<1 \
+      "vllm==0.33.0" \
+      "torch==2.14.0" \
+      "nvidia-cudnn-cu13==9.24.0.43" \
+      "pillow==13.0.0" \
+      "fastapi>=0.115,<1" \
       "uvicorn[standard]>=0.30,<1" \
-      httpx>=0.27,<1 \
-      python-multipart>=0.0.9,<1 \
-      huggingface_hub \
-      hf_transfer
+      "httpx>=0.27,<1" \
+      "python-multipart>=0.0.9,<1" \
+      "huggingface_hub" \
+      "hf-transfer"
 
 COPY patch_vllm.py /app/patch_vllm.py
 RUN python3 /app/patch_vllm.py
